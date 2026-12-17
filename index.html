@@ -1,1 +1,160 @@
-<!DOCTYPE html> <html lang="de"> <head> <meta charset="UTF-8"> <meta name="viewport"content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"> <title>Tier-Safari: Alle 100 Arten</title> <style> body { margin: 0; background: #182419; color: #fff; font-family: -apple-system, BlinkMacSystemFont, sans-serif; display: flex; flex-direction: column; align-items: center; user-select: none; -webkit-user-select: none; touch-action: none; overflow: hidden; } #hud { display: flex; padding: 10px 16px; background: #243626; border-bottom: 3px solid #4a6b4d; width: 100%; max-width: 900px; box-sizing: border-box; justify-content: space-between; align-items: center; font-size: 15px; } #gameWrap { position: relative; width: 100%; max-width: 900px; } canvas { background: #3d633e; width: 100%; height: auto; display: block; cursor: crosshair; } button { background: #e09f3e; border: none; padding: 8px 14px; font-weight: bold; border-radius: 8px; color: #1a1a1a; font-size: 14px; cursor: pointer; } #touchLeft { position: absolute; bottom: 18px; left: 18px; } #joyBase { width: 105px; height: 105px; background: rgba(255,255,255,0.18); border: 2px solid rgba(255,255,255,0.45); border-radius: 50%; position: relative; } #joyKnob { width: 44px; height: 44px; background: rgba(255,255,255,0.75); border-radius: 50%; position: absolute; top: 30px; left: 30px; } #touchRight { position: absolute; bottom: 16px; right: 16px; display: grid; grid-template-columns: repeat(2, auto); gap: 8px; align-items: end; } .t-btn { background: rgba(24, 36, 25, 0.85); color: #fff; border: 2px solid #8ce093; padding: 10px 12px; font-size: 13px; } .t-btn.active { background: #8ce093; color: #111; } .photo-btn { grid-column: span 2; background: #e09f3e; color: #111; border-color: #fff; font-size: 16px; padding: 14px; } #dexModal { display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 88%; max-width: 700px; height: 75%; background: #1f2e20; border: 3px solid #e09f3e; border-radius: 10px; padding: 18px; overflow-y: auto; z-index: 20; } .dex-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin-top: 12px; } .dex-item { background: #152116; padding: 8px; border-radius: 5px; font-size: 13px; border: 1px solid #3c543e; display: flex; align-items: center; gap: 8px; } .dex-item.found { background: #314f34; border-color: #8ce093; } .dex-item.rare { border-color: gold; color: gold; } .color-dot { width: 14px; height: 14px; border-radius: 50%; display: inline-block; border: 1px solid #fff; flex-shrink: 0; } #msg { position: fixed; top: 58px; background: rgba(0,0,0,0.85); padding: 8px 18px; border-radius: 18px; font-weight: bold; font-size: 14px; pointer-events: none; opacity: 0; transition: opacity 0.3s; z-index: 15; } </style> </head> <body> <div id="hud"> <div><strong>Gefunden:</strong> <spanid="count">0</span> / 100</div> <div><strong>Status:</strong> <span id="mode"style="color:#ff8585;">Normal</span></div> <button onclick="toggleDex()">📖 Lexikon</button> </div> <div id="gameWrap"> <canvas id="game" width="900" height="520"></canvas> <divid="touchLeft"> <div id="joyBase"><div id="joyKnob"></div></div> </div> <div id="touchRight"> <button class="t-btn" id="btnSneak" onclick="toggleSneakTouch()">👣 Schleichen</button> <button class="t-btn" onclick="useBait()">🍎 Köder (<span id="baitCount">5</span>)</button> <button class="t-btn" onclick="toggleCamo()">🌿 Busch</button> <button class="t-btn"onclick="useRadar()">📡 Radar</button> <button class="t-btn photo-btn" onclick="takePhoto()">📸 FOTO</button> </div> </div> <div id="msg"></div> <div id="dexModal"> <divstyle="display:flex; justify-content:space-between; align-items:center;"> <h2style="margin:0;">📖 Tier-Lexikon (100 Arten)</h2> <buttononclick="toggleDex()">Schließen</button> </div> <div class="dex-grid" id="dexGrid"></div> </div> <script> const canvas = document.getElementById('game'); const ctx = canvas.getContext('2d'); const archetypes = [ { baseName: "Fuchs", body: "canid", color: "#d95b16", accent: "#ffffff", tail: "bushy", ears: "pointy" }, { baseName: "Wolf", body: "canid", color: "#6e7378", accent: "#b8bec4", tail: "bushy", ears: "pointy" }, { baseName: "Hase", body: "rabbit", color: "#9c7a56", accent: "#e8d8c8", tail: "puff", ears: "long" }, { baseName: "Hirsch", body: "deer", color: "#8c5832", accent: "#d9b38c", tail: "short", ears: "antlers" }, { baseName: "Wildschwein", body: "boar", color: "#4a3728", accent: "#8c7b6b", tail: "curly", ears: "tusks" }, { baseName: "Bär", body: "bear", color: "#4d331f", accent: "#7a563a", tail: "none", ears: "round" }, { baseName: "Eichhörnchen", body: "rodent", color: "#b54918", accent: "#f0c8a8", tail: "bigcurl", ears: "tufted" }, { baseName: "Dachs", body: "badger", color: "#3b3d40", accent: "#ffffff", tail: "short", ears: "striped" }, { baseName: "Igel", body: "hedgehog", color: "#5c4938", accent: "#d4b494", tail: "none", ears: "spines"}, { baseName: "Adler", body: "bird", color: "#4a3520", accent: "#f2c94c", tail: "fan", ears: "beak" }, { baseName: "Eule", body: "owl", color: "#7d6b57", accent: "#f5e6c8", tail: "short", ears: "owleyes" }, { baseName: "Schwan", body: "waterbird", color: "#f5f5f5", accent: "#ff7b00", tail: "pointed", ears: "longneck" }, { baseName: "Frosch", body: "frog", color: "#3ea832", accent: "#a8e650", tail: "none", ears: "frogeyes" }, { baseName: "Schildkröte", body: "turtle", color: "#3d6b35", accent: "#8c7043", tail: "tiny", ears: "shell" }, { baseName: "Rotkehlchen", body: "bird", color: "#8c6239", accent: "#e85d24", tail: "fan", ears: "beak" }, { baseName: "Schmetterling", body: "butterfly", color: "#e87a24", accent: "#1c1c1c", tail: "none", ears: "wings" }, { baseName: "Luchs", body: "cat", color: "#b88456", accent: "#3b2818", tail: "bob", ears: "tufted" }, { baseName: "Biber", body: "beaver", color: "#5e3c23", accent: "#2b1b0e", tail: "flat", ears: "round" }, { baseName: "Otter", body: "otter", color: "#6b4c35", accent: "#c7a88e", tail: "longthick", ears: "round" }, { baseName: "Stinktier", body: "skunk", color: "#1f1f1f", accent: "#ffffff", tail: "plume", ears: "round" } ]; const variants = [ { prefix: "Wald-", tint: null }, { prefix: "Berg-", tint: "#7a828a" }, { prefix: "Gold-", tint: "#d4a024" }, { prefix: "Schatten-", tint: "#2f3238" }, { prefix: "Polar-", tint: "#dce6eb" } ]; const speciesList = []; for (let i = 0; i < 99; i++) { const arch = archetypes[i % archetypes.length]; const varIdx = Math.floor(i / archetypes.length) % variants.length; const variant = variants[varIdx]; speciesList.push({ id: i + 1, name: (varIdx === 0 ? "" : variant.prefix) + arch.baseName, arch, color: variant.tint || arch.color, accent: arch.accent, rare: false, found: false }); } speciesList.push({ id: 100, name: "Goldenes Urzeit-Faultier", arch: { body: "sloth", color: "#c99b5d", accent: "#fff3d6", tail: "none", ears: "slothface" }, color: "#d4a359", accent: "#fff5d6", rare: true, found: false }); const player = { x: 450, y: 260, speed: 3.2, sneaking: false, sneakToggle: false, camo: false, radarTimer: 0, baits: 5, flash: 0, dir: 0, walkCycle: 0 }; let joyVec = { x: 0, y: 0 }; const keys = {}; let activeAnimals = []; let activeBaits = []; const trees = []; for (let i = 0; i < 28; i++) { trees.push({ x: Math.random() * 840 + 30, y: Math.random() * 460 + 30, r: 16 + Math.random() * 14 }); } setInterval(() => { if (player.baits < 5) { player.baits++; document.getElementById('baitCount').textContent = player.baits; } }, 12000); function showMsg(text, color = "#fff") { const el = document.getElementById('msg'); el.textContent = text; el.style.color = color; el.style.opacity = 1; clearTimeout(el.timer); el.timer = setTimeout(() => el.style.opacity = 0, 2300); } function spawnAnimal() { if (activeAnimals.length >= 15) return; const unfound = speciesList.filter(s => !s.found && !s.rare); const sloth = speciesList[99]; let chosen; if (!sloth.found && Math.random() < 0.04) { chosen = sloth; showMsg("✨ Ein seltenes Faultier ist aufgetaucht! (Drücke R für Radar)", "gold"); } else if (unfound.length > 0 && Math.random() < 0.8) { chosen = unfound[Math.floor(Math.random() * unfound.length)]; } else { chosen = speciesList[Math.floor(Math.random() * 99)]; } const edge = Math.floor(Math.random() * 4); let x = Math.random() * canvas.width, y = Math.random() * canvas.height; if (edge === 0) y = 15; if (edge === 1) y = canvas.height - 15; if (edge === 2) x = 15; if (edge === 3) x = canvas.width - 15; activeAnimals.push({ species: chosen, x, y, vx: (Math.random() - 0.5) * 1.1, vy: (Math.random() - 0.5) * 1.1, fleeing: false, eatingTimer: 0, changeDirTimer: 100, animOffset: Math.random() * 10 }); } for (let i = 0; i < 12; i++) spawnAnimal(); setInterval(spawnAnimal, 1500); window.addEventListener('keydown', e => { const k = e.key.toLowerCase(); keys[k] = true; if (e.key === 'Shift') player.sneaking = true; if (e.code === 'Space' || k === 'e') { e.preventDefault(); takePhoto(); } if (k === 'f') useBait(); if (k === 'c') toggleCamo(); if (k === 'r') useRadar(); }); window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false;
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+<title>Tier-Safari 100</title>
+<style>
+body{margin:0;background:#182419;color:#fff;font-family:sans-serif;display:flex;flex-direction:column;align-items:center;user-select:none;-webkit-user-select:none;touch-action:none;overflow:hidden}
+#hud{display:flex;padding:10px 16px;background:#243626;border-bottom:3px solid #4a6b4d;width:100%;max-width:900px;box-sizing:border-box;justify-content:space-between;align-items:center}
+#wrap{position:relative;width:100%;max-width:900px}
+canvas{background:#3d633e;width:100%;height:auto;display:block;cursor:crosshair}
+button{background:#e09f3e;border:none;padding:8px 14px;font-weight:bold;border-radius:8px;color:#1a1a1a;cursor:pointer}
+#tL{position:absolute;bottom:18px;left:18px}
+#jB{width:100px;height:100px;background:rgba(255,255,255,.2);border:2px solid rgba(255,255,255,.5);border-radius:50%;position:relative}
+#jK{width:42px;height:42px;background:rgba(255,255,255,.8);border-radius:50%;position:absolute;top:29px;left:29px}
+#tR{position:absolute;bottom:16px;right:16px;display:grid;grid-template-columns:repeat(2,auto);gap:8px}
+.tb{background:rgba(24,36,25,.85);color:#fff;border:2px solid #8ce093;padding:10px;font-size:13px}
+.tb.on{background:#8ce093;color:#111}
+.pb{grid-column:span 2;background:#e09f3e;color:#111;border-color:#fff;font-size:16px;padding:13px}
+#dex{display:none;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:88%;max-width:680px;height:75%;background:#1f2e20;border:3px solid #e09f3e;border-radius:10px;padding:16px;overflow-y:auto;z-index:20}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(135px,1fr));gap:8px;margin-top:12px}
+.item{background:#152116;padding:8px;border-radius:5px;font-size:13px;border:1px solid #3c543e}
+.item.ok{background:#314f34;border-color:#8ce093}
+.item.rare{border-color:gold;color:gold}
+#msg{position:fixed;top:56px;background:rgba(0,0,0,.85);padding:8px 18px;border-radius:18px;font-weight:bold;pointer-events:none;opacity:0;transition:opacity .3s;z-index:15}
+</style>
+</head>
+<body>
+<div id="hud">
+  <div><b>Gefunden:</b> <span id="cnt">0</span> / 100</div>
+  <div><b>Status:</b> <span id="mod" style="color:#ff8585">Laut</span></div>
+  <button onclick="togDex()">Lexikon</button>
+</div>
+<div id="wrap">
+  <canvas id="c" width="900" height="520"></canvas>
+  <div id="tL"><div id="jB"><div id="jK"></div></div></div>
+  <div id="tR">
+    <button class="tb" id="bS" onclick="togSnk()">Schleichen</button>
+    <button class="tb" onclick="addBait()">Koeder (<span id="bC">5</span>)</button>
+    <button class="tb" onclick="togCam()">Busch</button>
+    <button class="tb" onclick="useRad()">Radar</button>
+    <button class="tb pb" onclick="snap()">FOTO</button>
+  </div>
+</div>
+<div id="msg"></div>
+<div id="dex">
+  <div style="display:flex;justify-content:space-between;align-items:center"><h3 style="margin:0">Tier-Lexikon (100)</h3><button onclick="togDex()">Zu</button></div>
+  <div class="grid" id="grd"></div>
+</div>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d');
+const arch=[
+  {n:'Fuchs',b:'q',c:'#d95b16',a:'#fff',e:'p'},{n:'Wolf',b:'q',c:'#6e7378',a:'#ccc',e:'p'},
+  {n:'Hase',b:'q',c:'#9c7a56',a:'#eee',e:'l'},{n:'Hirsch',b:'q',c:'#8c5832',a:'#d9b38c',e:'h'},
+  {n:'Wildschwein',b:'q',c:'#4a3728',a:'#8c7b6b',e:'t'},{n:'Baer',b:'q',c:'#4d331f',a:'#7a563a',e:'r'},
+  {n:'Eichhoernchen',b:'q',c:'#b54918',a:'#f0c8a8',e:'p'},{n:'Dachs',b:'q',c:'#3b3d40',a:'#fff',e:'s'},
+  {n:'Igel',b:'q',c:'#5c4938',a:'#d4b494',e:'i'},{n:'Adler',b:'f',c:'#4a3520',a:'#f2c94c',e:'b'},
+  {n:'Eule',b:'f',c:'#7d6b57',a:'#f5e6c8',e:'o'},{n:'Schwan',b:'f',c:'#f5f5f5',a:'#ff7b00',e:'b'},
+  {n:'Frosch',b:'q',c:'#3ea832',a:'#a8e650',e:'r'},{n:'Schildkroete',b:'k',c:'#3d6b35',a:'#8c7043',e:'r'},
+  {n:'Rotkehlchen',b:'f',c:'#8c6239',a:'#e85d24',e:'b'},{n:'Schmetterling',b:'f',c:'#e87a24',a:'#222',e:'r'},
+  {n:'Luchs',b:'q',c:'#b88456',a:'#3b2818',e:'p'},{n:'Biber',b:'q',c:'#5e3c23',a:'#2b1b0e',e:'r'},
+  {n:'Otter',b:'q',c:'#6b4c35',a:'#c7a88e',e:'r'},{n:'Stinktier',b:'q',c:'#1f1f1f',a:'#fff',e:'s'}
+];
+const pref=['','Berg-','Gold-','Schatten-','Polar-'];
+const tints=[null,'#7a828a','#d4a024','#2f3238','#dce6eb'];
+const list=[];
+for(let i=0;i<99;i++){
+  const a=arch[i%20],v=Math.floor(i/20)%5;
+  list.push({id:i+1,name:pref[v]+a.n,a:a,c:tints[v]||a.c,r:false,f:false});
+}
+list.push({id:100,name:'Goldenes Urzeit-Faultier',a:{n:'Faultier',b:'q',c:'#c99b5d',a:'#fff3d6',e:'r'},c:'#d4a359',r:true,f:false});
+
+const p={x:450,y:260,s:3.2,snk:false,snkT:false,cam:false,rad:0,bait:5,fl:0,d:0,w:0};
+let jv={x:0,y:0},keys={},anim=[],baits=[],trees=[];
+for(let i=0;i<26;i++)trees.push({x:Math.random()*840+30,y:Math.random()*460+30,r:16+Math.random()*14});
+setInterval(()=>{if(p.bait<5){p.bait++;document.getElementById('bC').textContent=p.bait}},12000);
+
+function msg(t,col){
+  const e=document.getElementById('msg');e.textContent=t;e.style.color=col||'#fff';e.style.opacity=1;
+  clearTimeout(e.t);e.t=setTimeout(()=>e.style.opacity=0,2200);
+}
+function spawn(){
+  if(anim.length>=15)return;
+  const unf=list.filter(s=>!s.f&&!s.r),sl=list[99];
+  let ch=(!sl.f&&Math.random()<0.04)?sl:(unf.length&&Math.random()<0.8?unf[Math.floor(Math.random()*unf.length)]:list[Math.floor(Math.random()*99)]);
+  if(ch.r)msg('Seltenes Faultier in der Naehe! (Radar nutzen)','gold');
+  const ed=Math.floor(Math.random()*4);
+  let ax=Math.random()*900,ay=Math.random()*520;
+  if(ed===0)ay=15;if(ed===1)ay=505;if(ed===2)ax=15;if(ed===3)ax=885;
+  anim.push({s:ch,x:ax,y:ay,vx:(Math.random()-.5)*1.1,vy:(Math.random()-.5)*1.1,fl:false,tm:100,o:Math.random()*10});
+}
+for(let i=0;i<12;i++)spawn();setInterval(spawn,1500);
+
+window.addEventListener('keydown',e=>{
+  const k=e.key.toLowerCase();keys[k]=true;
+  if(e.key==='Shift')p.snk=true;
+  if(e.code==='Space'||k==='e'){e.preventDefault();snap();}
+  if(k==='f')addBait();if(k==='c')togCam();if(k==='r')useRad();
+});
+window.addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;if(e.key==='Shift'&&!p.snkT)p.snk=false;});
+c.addEventListener('mousemove',e=>{const r=c.getBoundingClientRect();p.d=Math.atan2((e.clientY-r.top)*(520/r.height)-p.y,(e.clientX-r.left)*(900/r.width)-p.x);});
+c.addEventListener('mousedown',e=>{if(e.button===0){const r=c.getBoundingClientRect(),mx=(e.clientX-r.left)*(900/r.width),my=(e.clientY-r.top)*(520/r.height);p.d=Math.atan2(my-p.y,mx-p.x);snapAt(mx,my);}});
+
+const jB=document.getElementById('jB'),jK=document.getElementById('jK');let jA=false;
+function hJ(t){
+  const r=jB.getBoundingClientRect();let dx=t.clientX-(r.left+50),dy=t.clientY-(r.top+50),d=Math.hypot(dx,dy);
+  if(d>35){dx=dx/d*35;dy=dy/d*35}
+  jK.style.transform='translate('+dx+'px,'+dy+'px)';jv={x:dx/35,y:dy/35};if(d>5)p.d=Math.atan2(dy,dx);
+}
+jB.addEventListener('touchstart',e=>{e.preventDefault();jA=true;hJ(e.touches[0])});
+jB.addEventListener('touchmove',e=>{e.preventDefault();if(jA)hJ(e.touches[0])});
+jB.addEventListener('touchend',e=>{e.preventDefault();jA=false;jv={x:0,y:0};jK.style.transform='translate(0,0)'});
+c.addEventListener('touchstart',e=>{e.preventDefault();const r=c.getBoundingClientRect(),tx=(e.touches[0].clientX-r.left)*(900/r.width),ty=(e.touches[0].clientY-r.top)*(520/r.height);p.d=Math.atan2(ty-p.y,tx-p.x);snapAt(tx,ty);});
+
+function togSnk(){p.snkT=!p.snkT;p.snk=p.snkT;document.getElementById('bS').classList.toggle('on',p.snk)}
+function addBait(){if(p.bait>0){p.bait--;document.getElementById('bC').textContent=p.bait;baits.push({x:p.x+Math.cos(p.d)*40,y:p.y+Math.sin(p.d)*40,l:600});msg('Koeder ausgelegt!','#ffaa55')}else msg('Keine Koeder mehr!','#ff8585')}
+function togCam(){p.cam=!p.cam;msg(p.cam?'Tarn-Busch aktiv!':'Busch abgenommen','#8ce093')}
+function useRad(){p.rad=180;msg('Radar aktiv!','#7cc4ff')}
+function snap(){snapAt(p.x+Math.cos(p.d)*85,p.y+Math.sin(p.d)*85)}
+function snapAt(tx,ty){
+  p.fl=8;if(Math.hypot(tx-p.x,ty-p.y)>240){msg('Zu weit weg!','#ff8585');return}
+  let ok=false;
+  anim.forEach(a=>{
+    if(Math.hypot(tx-a.x,ty-a.y)<55){
+      ok=true;
+      if(!a.s.f){
+        a.s.f=true;const tot=list.filter(s=>s.f).length;document.getElementById('cnt').textContent=tot;
+        msg(a.s.r?'SENSATION: '+a.s.name:'Foto: #'+a.s.id+' '+a.s.name,a.s.r?'gold':'#8ce093');
+        if(tot===100)setTimeout(()=>alert('ALLE 100 TIERE GEFUNDEN!'),300);
+      }else msg('Schon gefunden: '+a.s.name);
+      a.fl=true;
+    }
+  });
+  if(!ok)msg('Knips! Kein Tier im Sucher.');
+}
+function togDex(){
+  const m=document.getElementById('dex');if(m.style.display==='block'){m.style.display='none';return}
+  const g=document.getElementById('grd');g.innerHTML='';
+  list.forEach(s=>{
+    const d=document.createElement('div');d.className='item'+(s.f?' ok':'')+(s.r?' rare':'');
+    d.textContent=s.f?'#'+s.id+' '+s.name:'#'+s.id+' ???';g.appendChild(d);
+  });
+  m.style.display='block';
+}
+function loop(t){
+  let sp=p.s*(p.cam?.25:(p.snk?.45:1)),dx=jv.x,dy=jv.y;
+  if(keys.w||keys.arrowup)dy--;if(keys.s||keys.arrowdown)dy++;if(keys.a||keys.arrowleft)dx--;if(keys.d||keys.arrowright)dx++;
+  const mv=Math.hypot(dx,dy)>0.05;
+  if(mv){const l=Math.max(1,Math.hypot(dx,dy));p.x+=dx/l*sp;p.y+=dy/l*sp;p.d=Math.atan2(dy,dx);p.w+=p.snk?.12:.25}
+  p.x=Math.max(20,Math.min(880,p.x));p.y=Math.max(20,Math.min(500,p.y));
+  const md=document.getElementById('mod');
+  md.textContent=(p.cam&&!mv)?'Unsichtbar':((p.snk||p.cam)?'Leise':'Laut');
+  md.style.color=(p.snk||p.cam||!mv)?'#8ce093':'#ff8585';
+  let nr=(p.cam&&!mv)?8:(!mv?25:((p.snk||p.cam)?45:150));
+
+  baits.forEach(b=>b.l--);baits=baits.filter(b=>b.l>0);
+  anim.forEach(a=>{
+    let nb=null,mb=180;baits.forEach(b=>{const d=Math.hypot(a.x-b.x,a.y-b.y);if(d<mb){mb=d;nb=b}});
+    if(Math.hypot(a.x-p.x,a.y-p.y)<nr&&!nb)a.fl=true;
+    if(a.fl){const ag=Math.atan2(a.y-p.y,a.x-p.x),fs=a.s.r?2:3.3;a.vx=Math.cos(ag)*fs;a.vy=Math.sin(ag)*fs;a.x+=a.vx;a.y+=a.vy}
